@@ -187,7 +187,7 @@ async function loadResults(run) {
   delete cfg.pending;
   store.save(cfg);
   if (!data || !data.cycles || !data.cycles.length) {
-    $('summary').textContent = run.conclusion === 'success' ? 'الرن خلص بس مفيش نتيجة مسجلة.' : 'الرن وقف قبل ما يخلص — افتح الرن على GitHub تشوف السبب.';
+    $('summary').textContent = (data && data.error) ? data.error : run.conclusion === 'success' ? 'الرن خلص بس مفيش نتيجة مسجلة.' : 'الرن وقف قبل ما يخلص — افتح الرن على GitHub تشوف السبب.';
     return;
   }
 
