@@ -119,6 +119,8 @@ async function startRun() {
     $('password').value = '';
     dispatchedAt = Date.now();
     currentRun = null;
+    cfg = { ...cfg, pending: { at: dispatchedAt, runId: null } };
+    store.save(cfg);
     show('progress');
     $('runState').textContent = 'في الطابور…';
     $('barFill').style.width = '8%';
@@ -144,6 +146,8 @@ async function poll() {
       const mine = (list.workflow_runs || []).find((r) => new Date(r.created_at).getTime() >= dispatchedAt - 90000);
       if (!mine) { $('runState').textContent = 'مستني GitHub يبدأ الرن…'; return; }
       currentRun = mine;
+      cfg = { ...cfg, pending: { ...(cfg.pending || {}), runId: mine.id } };
+      store.save(cfg);
       $('runLink').href = mine.html_url;
     } else {
       currentRun = await api(`/repos/${cfg.repo}/actions/runs/${currentRun.id}`);
@@ -180,6 +184,8 @@ async function loadResults(run) {
     if (!data) await new Promise((r) => setTimeout(r, 4000));
   }
 
+  delete cfg.pending;
+  store.save(cfg);
   if (!data || !data.cycles || !data.cycles.length) {
     $('summary').textContent = run.conclusion === 'success' ? 'الرن خلص بس مفيش نتيجة مسجلة.' : 'الرن وقف قبل ما يخلص — افتح الرن على GitHub تشوف السبب.';
     return;
@@ -197,5 +203,20 @@ async function loadResults(run) {
 }
 
 /* ---------------- boot ---------------- */
-if (!cfg.token) { initSetup(); show('setup'); } else { initRun(); show('run'); }
+function resumeIfRunning() {
+  const p = cfg.pending;
+  if (!p || !p.at || Date.now() - p.at > 3 * 60 * 60 * 1000) return false;
+  initRun();
+  show('progress');
+  dispatchedAt = p.at;
+  currentRun = p.runId ? { id: p.runId } : null;
+  $('runState').textContent = 'بكمل متابعة الرن…';
+  $('runLink').href = `https://github.com/${cfg.repo}/actions/workflows/${WORKFLOW}`;
+  pollTimer = setInterval(poll, 5000);
+  poll();
+  return true;
+}
+
+if (!cfg.token) { initSetup(); show('setup'); }
+else if (!resumeIfRunning()) { initRun(); show('run'); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
