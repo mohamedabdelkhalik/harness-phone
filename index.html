@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#2563EB" />
+<title>هارنيس كيرا</title>
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="هارنيس كيرا" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="top">
+  <div class="brand">CURASYS<span>هارنيس</span></div>
+  <button class="icon-btn" id="settingsBtn" title="الإعدادات">⚙</button>
+</header>
+
+<main>
+  <!-- 1) الإعدادات: التوكن -->
+  <section id="screen-setup" class="card hidden">
+    <h1>الإعداد الأول</h1>
+    <p class="muted">مرة واحدة بس. التطبيق بيشغّل السايكلات على GitHub Actions في الريبو الخاص، والتوكن بيتخزن على التليفون ده بس.</p>
+
+    <label class="field"><span>توكن GitHub (fine-grained)</span>
+      <input id="token" type="password" dir="ltr" autocomplete="off" placeholder="github_pat_..." />
+    </label>
+    <label class="field"><span>المستودع</span>
+      <input id="repo" type="text" dir="ltr" value="mohamedabdelkhalik/harness-kira-system" />
+    </label>
+    <details class="help">
+      <summary>إزاي تعمل التوكن؟</summary>
+      <ol>
+        <li>افتح GitHub ← Settings ← Developer settings ← Personal access tokens ← Fine-grained tokens ← Generate new token.</li>
+        <li>Repository access: <b>Only select repositories</b> ← اختار <b>harness-kira-system</b> بس.</li>
+        <li>Permissions: <b>Actions: Read and write</b> · <b>Contents: Read-only</b> · <b>Metadata: Read-only</b> (إجباري).</li>
+        <li>Expiration: 90 يوم أو أقل. انسخ التوكن وحطه هنا.</li>
+      </ol>
+      <p class="muted">التوكن ده مش بيتبعت لأي حد غير api.github.com.</p>
+    </details>
+    <button class="primary" id="saveSetup">احفظ وابدأ</button>
+    <p class="err" id="setupErr"></p>
+  </section>
+
+  <!-- 2) الرن -->
+  <section id="screen-run" class="card hidden">
+    <h1>رن جديد</h1>
+    <label class="field"><span>لينك الموقع</span>
+      <input id="url" type="text" dir="ltr" placeholder="https://client-site.example.com" />
+    </label>
+    <div class="row">
+      <label class="field"><span>اسم المستخدم</span>
+        <input id="username" type="text" dir="ltr" autocomplete="off" />
+      </label>
+      <label class="field"><span>كلمة المرور</span>
+        <input id="password" type="password" dir="ltr" autocomplete="off" />
+      </label>
+    </div>
+    <div class="cycles-head">
+      <span>السايكلات</span>
+      <div><button class="link" id="allBtn">الكل</button><button class="link" id="noneBtn">مسح</button></div>
+    </div>
+    <div id="cycles" class="chips"></div>
+    <button class="primary big" id="runBtn">ابدأ الرن</button>
+    <p class="err" id="runErr"></p>
+    <p class="muted small">الرن بياخد 5–6 دقايق تقريبًا. تقدر تقفل التطبيق وترجع بعدين — النتيجة بتتسجل في الريبو.</p>
+  </section>
+
+  <!-- 3) التقدم -->
+  <section id="screen-progress" class="card hidden">
+    <h1>الرن شغال</h1>
+    <div class="progress-line"><span id="runState">في الطابور…</span><span id="elapsed" class="muted"></span></div>
+    <div class="bar"><div id="barFill"></div></div>
+    <p class="muted small" id="runMeta"></p>
+    <div class="actions">
+      <a class="ghost" id="runLink" target="_blank" rel="noopener">فتح الرن على GitHub</a>
+      <button class="ghost" id="backBtn">رجوع</button>
+    </div>
+  </section>
+
+  <!-- 4) النتيجة -->
+  <section id="screen-results" class="card hidden">
+    <h1>النتيجة</h1>
+    <p id="summary" class="summary"></p>
+    <div id="results"></div>
+    <div class="actions">
+      <a class="primary" id="reportLink" target="_blank" rel="noopener">تحميل التقرير من GitHub</a>
+      <button class="ghost" id="againBtn">رن تاني</button>
+    </div>
+  </section>
+</main>
+<footer class="foot">بيشتغل على GitHub Actions — مفيش متصفح بيتشغّل على التليفون.</footer>
+<script src="app.js"></script>
+</body>
+</html>
