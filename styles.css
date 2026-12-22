@@ -45,6 +45,7 @@ table.res td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:
 .badge.fail{background:var(--red-soft);color:var(--red)}
 .badge.blocked{background:var(--amber-soft);color:var(--amber)}
 .badge.pending{background:var(--gray);color:var(--muted)}
+.nowrap{white-space:nowrap}
 .reasons{margin:4px 0 0;padding-inline-start:15px;color:var(--muted);font-size:12px}
 .foot{text-align:center;color:var(--muted);font-size:12px;padding:0 16px 26px}
 .hidden{display:none!important}

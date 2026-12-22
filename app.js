@@ -198,7 +198,7 @@ async function loadResults(run) {
     data.cycles.map((c) => `<tr>
       <td>${c.ar}${c.reasons && c.reasons.length ? `<ul class="reasons">${c.reasons.slice(0, 2).map((r) => `<li>${String(r).slice(0, 140)}</li>`).join('')}</ul>` : ''}</td>
       <td><span class="badge ${badge(c.status)}">${c.status}</span></td>
-      <td>${c.fail}${c.total ? `<div class="muted small">من ${c.total}</div>` : ''}</td>
+      <td class="nowrap">${c.fail}${c.total ? `<span class="muted small"> / ${c.total}</span>` : ''}</td>
     </tr>`).join('')}</tbody></table>`;
 }
 
