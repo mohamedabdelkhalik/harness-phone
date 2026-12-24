@@ -9,6 +9,7 @@ const CYCLES = [
 const API = 'https://api.github.com';
 const WORKFLOW = 'cycles.yml';
 const KEY = 'harnessKira.v1';
+const MENU_KEY = 'harnessKira.menu.v1';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -17,6 +18,10 @@ const store = {
 };
 let cfg = store.load();
 let selected = new Set(cfg.cycles && cfg.cycles.length ? cfg.cycles : CYCLES.map((c) => c[0]));
+let mode = cfg.mode === 'screens' ? 'screens' : 'cycles';
+let picked = Array.isArray(cfg.picked) ? cfg.picked.slice() : [];
+let menu = null;
+let menuLoading = null;
 let pollTimer = null;
 let dispatchedAt = 0;
 let currentRun = null;
@@ -68,22 +73,133 @@ function initSetup() {
   };
 }
 
+/* ---------------- mode ---------------- */
+function setMode(next) {
+  mode = next === 'screens' ? 'screens' : 'cycles';
+  cfg = { ...cfg, mode };
+  store.save(cfg);
+  $('cyclesPanel').classList.toggle('hidden', mode !== 'cycles');
+  $('screensPanel').classList.toggle('hidden', mode !== 'screens');
+  $('modeSwitch').querySelectorAll('.mode').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+  if (mode === 'screens') ensureMenu();
+}
+
+/* ---------------- menu map ---------------- */
+async function ensureMenu() {
+  if (menu) { renderHits(); return menu; }
+  const cached = localStorage.getItem(MENU_KEY);
+  if (cached) {
+    try {
+      const parsed = JSON.parse(cached);
+      if (Array.isArray(parsed) && parsed.length) {
+        menu = parsed;
+        $('menuHint').textContent = menu.length + ' شاشة في خريطة القائمة.';
+        renderHits(); renderPicked(); return menu;
+      }
+    } catch {}
+  }
+  if (menuLoading) return menuLoading;
+  $('menuHint').textContent = 'بنزّل خريطة القائمة من المستودع…';
+  menuLoading = (async () => {
+    try {
+      const file = await api('/repos/' + cfg.repo + '/contents/harness/menu.json?ref=main&t=' + Date.now());
+      const text = decodeURIComponent(escape(atob(file.content.replace(/\n/g, ''))));
+      const raw = JSON.parse(text);
+      menu = raw
+        .filter((m) => m && m.routePath)
+        .map((m) => ({ code: m.code, nameAr: m.nameAr || m.nameEn || '', routePath: String(m.routePath).replace(/^#?/, '') }));
+      localStorage.setItem(MENU_KEY, JSON.stringify(menu));
+      $('menuHint').textContent = menu.length + ' شاشة في خريطة القائمة — محفوظة على التليفون.';
+    } catch (e) {
+      $('menuHint').textContent = 'مش قادر أنزّل خريطة القائمة: ' + errText(e) + ' — تقدر تلصق المسارات تحت على طول.';
+    } finally {
+      menuLoading = null;
+    }
+    renderHits();
+    renderPicked();
+    return menu;
+  })();
+  return menuLoading;
+}
+
+function norm(s) { return String(s || '').replace(/[\s#/_-]/g, '').toLowerCase(); }
+
+function findMenu(route) {
+  if (!menu) return null;
+  const target = '#' + String(route).replace(/^#?/, '');
+  return menu.find((m) => '#' + m.routePath === target) || null;
+}
+
+function renderHits() {
+  const q = ($('screenSearch').value || '').trim();
+  const box = $('screenHits');
+  if (!menu) { box.innerHTML = ''; return; }
+  if (!q) { box.innerHTML = '<p class="picked-empty">اكتب حرفين من اسم الشاشة</p>'; return; }
+  const nq = norm(q);
+  const hits = menu.filter((m) => norm(m.nameAr).includes(nq)).slice(0, 20);
+  if (!hits.length) { box.innerHTML = '<p class="picked-empty">مفيش شاشة بالاسم ده</p>'; return; }
+  box.innerHTML = hits.map((m) => {
+    const route = '/' + m.routePath;
+    const on = picked.includes(route);
+    return '<button class="chip hit ' + (on ? 'on' : '') + '" data-route="' + route + '">' + m.nameAr + ' <small>' + route + '</small></button>';
+  }).join('');
+  box.querySelectorAll('.chip').forEach((el) => {
+    el.onclick = () => {
+      const route = el.dataset.route;
+      if (picked.includes(route)) picked = picked.filter((r) => r !== route);
+      else picked.push(route);
+      cfg = { ...cfg, picked };
+      store.save(cfg);
+      renderHits(); renderPicked();
+    };
+  });
+}
+
+function renderPicked() {
+  $('pickedCount').textContent = String(picked.length);
+  if (!picked.length) { $('picked').innerHTML = '<p class="picked-empty">مفيش شاشات مختارة لسه</p>'; return; }
+  $('picked').innerHTML = picked.map((route) => {
+    const m = findMenu(route);
+    const name = m ? m.nameAr : route;
+    return '<button class="chip on pick" data-route="' + route + '">' + name + ' ✕</button>';
+  }).join('');
+  $('picked').querySelectorAll('.chip').forEach((el) => {
+    el.onclick = () => {
+      picked = picked.filter((r) => r !== el.dataset.route);
+      cfg = { ...cfg, picked };
+      store.save(cfg);
+      renderHits(); renderPicked();
+    };
+  });
+}
+
+function routesFromInputs() {
+  const lines = ($('routesText').value || '').split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean);
+  return [...new Set([...picked, ...lines])];
+}
+
 /* ---------------- run form ---------------- */
 function initRun() {
   $('url').value = cfg.url || '';
   $('username').value = cfg.username || '';
+  $('routesText').value = cfg.routesText || '';
   renderChips();
+  renderPicked();
   $('allBtn').onclick = () => { selected = new Set(CYCLES.map((c) => c[0])); renderChips(); };
   $('noneBtn').onclick = () => { selected = new Set(); renderChips(); };
+  $('clearPicked').onclick = () => { picked = []; cfg = { ...cfg, picked }; store.save(cfg); renderHits(); renderPicked(); };
+  $('screenSearch').oninput = renderHits;
+  $('modeSwitch').querySelectorAll('.mode').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
   $('runBtn').onclick = startRun;
   $('againBtn').onclick = () => show('run');
   $('settingsBtn').onclick = () => { initSetup(); show('setup'); };
   $('backBtn').onclick = () => { stopPolling(); show('run'); };
+  setMode(mode);
 }
 
 function renderChips() {
   $('cycles').innerHTML = CYCLES.map(
-    ([id, ar]) => `<button class="chip ${selected.has(id) ? 'on' : ''}" data-id="${id}">${ar}</button>`
+    ([id, ar]) => '<button class="chip ' + (selected.has(id) ? 'on' : '') + '" data-id="' + id + '">' + ar + '</button>'
   ).join('');
   $('cycles').querySelectorAll('.chip').forEach((el) => {
     el.onclick = () => {
@@ -101,30 +217,34 @@ async function startRun() {
   const password = $('password').value;
   if (!/^https?:\/\/.+/i.test(url)) { $('runErr').textContent = 'اكتب لينك الموقع كامل (https://…)'; return; }
   if (!username || !password) { $('runErr').textContent = 'اكتب اسم المستخدم وكلمة المرور'; return; }
-  if (!selected.size) { $('runErr').textContent = 'اختار سايكل واحد على الأقل'; return; }
 
-  cfg = { ...cfg, url, username, cycles: [...selected] };
+  const routes = mode === 'screens' ? routesFromInputs() : [];
+  if (mode === 'cycles' && !selected.size) { $('runErr').textContent = 'اختار سايكل واحد على الأقل'; return; }
+  if (mode === 'screens' && !routes.length) { $('runErr').textContent = 'اختار شاشة أو اكتب مسار واحد على الأقل'; return; }
+
+  cfg = { ...cfg, url, username, cycles: [...selected], mode, picked, routesText: $('routesText').value };
   store.save(cfg);
+
+  const inputs = mode === 'screens'
+    ? { base_url: url, cycles: 'none', routes: routes.join('\n'), username, password }
+    : { base_url: url, cycles: [...selected].join(','), routes: '', username, password };
 
   $('runBtn').disabled = true;
   try {
-    await api(`/repos/${cfg.repo}/actions/workflows/${WORKFLOW}/dispatches`, {
+    await api('/repos/' + cfg.repo + '/actions/workflows/' + WORKFLOW + '/dispatches', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        ref: 'main',
-        inputs: { base_url: url, cycles: [...selected].join(','), username, password },
-      }),
+      body: JSON.stringify({ ref: 'main', inputs }),
     });
     $('password').value = '';
     dispatchedAt = Date.now();
     currentRun = null;
-    cfg = { ...cfg, pending: { at: dispatchedAt, runId: null } };
+    cfg = { ...cfg, pending: { at: dispatchedAt, runId: null, mode } };
     store.save(cfg);
     show('progress');
     $('runState').textContent = 'في الطابور…';
     $('barFill').style.width = '8%';
-    $('runLink').href = `https://github.com/${cfg.repo}/actions/workflows/${WORKFLOW}`;
+    $('runLink').href = 'https://github.com/' + cfg.repo + '/actions/workflows/' + WORKFLOW;
     pollTimer = setInterval(poll, 5000);
     poll();
   } catch (e) {
@@ -142,7 +262,7 @@ function stopPolling() {
 async function poll() {
   try {
     if (!currentRun) {
-      const list = await api(`/repos/${cfg.repo}/actions/workflows/${WORKFLOW}/runs?event=workflow_dispatch&per_page=10`);
+      const list = await api('/repos/' + cfg.repo + '/actions/workflows/' + WORKFLOW + '/runs?event=workflow_dispatch&per_page=10');
       const mine = (list.workflow_runs || []).find((r) => new Date(r.created_at).getTime() >= dispatchedAt - 90000);
       if (!mine) { $('runState').textContent = 'مستني GitHub يبدأ الرن…'; return; }
       currentRun = mine;
@@ -150,11 +270,11 @@ async function poll() {
       store.save(cfg);
       $('runLink').href = mine.html_url;
     } else {
-      currentRun = await api(`/repos/${cfg.repo}/actions/runs/${currentRun.id}`);
+      currentRun = await api('/repos/' + cfg.repo + '/actions/runs/' + currentRun.id);
     }
     const secs = Math.round((Date.now() - dispatchedAt) / 1000);
-    $('elapsed').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-    $('runMeta').textContent = `الرن #${currentRun.run_number} · ${currentRun.status === 'queued' ? 'في الطابور' : currentRun.status === 'in_progress' ? 'بيشتغل' : 'خلص'}`;
+    $('elapsed').textContent = Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
+    $('runMeta').textContent = 'الرن #' + currentRun.run_number + ' · ' + (currentRun.status === 'queued' ? 'في الطابور' : currentRun.status === 'in_progress' ? 'بيشتغل' : 'خلص');
     $('runState').textContent = currentRun.status === 'completed' ? 'خلص الرن' : 'بيشتغل…';
     $('barFill').style.width = currentRun.status === 'completed' ? '100%' : currentRun.status === 'in_progress' ? '55%' : '15%';
 
@@ -168,15 +288,37 @@ async function poll() {
   }
 }
 
+const badgeOf = (s) => (s === 'سليمة' ? 'pass' : s === 'متعطلة' ? 'blocked' : 'fail');
+
+function renderCycleTable(data) {
+  $('results').innerHTML = '<table class="res"><thead><tr><th>الدورة</th><th>الحالة</th><th>فشل</th></tr></thead><tbody>' +
+    data.cycles.map((c) => '<tr><td>' + c.ar +
+      (c.reasons && c.reasons.length ? '<ul class="reasons">' + c.reasons.slice(0, 2).map((r) => '<li>' + String(r).slice(0, 140) + '</li>').join('') + '</ul>' : '') +
+      '</td><td><span class="badge ' + badgeOf(c.status) + '">' + c.status + '</span></td>' +
+      '<td class="nowrap">' + c.fail + (c.total ? '<span class="muted small"> / ' + c.total + '</span>' : '') + '</td></tr>').join('') +
+    '</tbody></table>';
+}
+
+function renderScreenTable(data) {
+  $('screenResults').innerHTML = '<table class="res"><thead><tr><th>الشاشة</th><th>الحالة</th><th>السبب</th></tr></thead><tbody>' +
+    data.screens.map((s) => '<tr><td>' + (s.nameAr || s.route) +
+      '<div class="muted small" dir="ltr">' + (s.route || '') + '</div>' +
+      (s.reasons && s.reasons.length ? '<ul class="reasons">' + s.reasons.slice(0, 2).map((r) => '<li>' + String(r).slice(0, 140) + '</li>').join('') + '</ul>' : '') +
+      '</td><td><span class="badge ' + badgeOf(s.status) + '">' + s.status + '</span></td>' +
+      '<td class="small">' + String((s.reasons && s.reasons.length ? s.reasons[0] : (s.fail ? 'فشل' : 'مطابق للأساس')).slice(0, 160)) + '</td></tr>').join('') +
+    '</tbody></table>';
+}
+
 async function loadResults(run) {
   show('results');
   $('reportLink').href = run.html_url;
   $('summary').textContent = 'بجيب النتيجة…';
   $('results').innerHTML = '';
+  $('screenResults').innerHTML = '';
   let data = null;
   for (let i = 0; i < 6 && !data; i++) {
     try {
-      const file = await api(`/repos/${cfg.repo}/contents/results/latest.json?ref=main&t=${Date.now()}`);
+      const file = await api('/repos/' + cfg.repo + '/contents/results/latest.json?ref=main&t=' + Date.now());
       const text = decodeURIComponent(escape(atob(file.content.replace(/\n/g, ''))));
       const parsed = JSON.parse(text);
       if (!parsed.runId || String(parsed.runId) === String(run.id)) data = parsed;
@@ -186,20 +328,23 @@ async function loadResults(run) {
 
   delete cfg.pending;
   store.save(cfg);
-  if (!data || !data.cycles || !data.cycles.length) {
+
+  const screens = data && Array.isArray(data.screens) && data.screens.length ? data.screens : null;
+  const cycles = data && Array.isArray(data.cycles) && data.cycles.length ? data.cycles : null;
+
+  if (!screens && !cycles) {
     $('summary').textContent = (data && data.error) ? data.error : run.conclusion === 'success' ? 'الرن خلص بس مفيش نتيجة مسجلة.' : 'الرن وقف قبل ما يخلص — افتح الرن على GitHub تشوف السبب.';
     return;
   }
 
-  const t = data.totals || { pass: 0, fail: 0, checks: 0 };
-  $('summary').textContent = `${data.cycles.length} دورة · ${t.checks || 0} تحقق · ${t.pass || 0} نجح · ${t.fail || 0} فشل`;
-  const badge = (s) => (s === 'سليمة' ? 'pass' : s === 'متعطلة' ? 'blocked' : 'fail');
-  $('results').innerHTML = `<table class="res"><thead><tr><th>الدورة</th><th>الحالة</th><th>فشل</th></tr></thead><tbody>${
-    data.cycles.map((c) => `<tr>
-      <td>${c.ar}${c.reasons && c.reasons.length ? `<ul class="reasons">${c.reasons.slice(0, 2).map((r) => `<li>${String(r).slice(0, 140)}</li>`).join('')}</ul>` : ''}</td>
-      <td><span class="badge ${badge(c.status)}">${c.status}</span></td>
-      <td class="nowrap">${c.fail}${c.total ? `<span class="muted small"> / ${c.total}</span>` : ''}</td>
-    </tr>`).join('')}</tbody></table>`;
+  const t = (data && data.totals) || { pass: 0, fail: 0, checks: 0 };
+  if (screens) {
+    $('summary').textContent = screens.length + ' شاشة · ' + (t.checks || 0) + ' تحقق · ' + (t.pass || 0) + ' نجح · ' + (t.fail || 0) + ' فشل';
+    renderScreenTable(data);
+    return;
+  }
+  $('summary').textContent = cycles.length + ' دورة · ' + (t.checks || 0) + ' تحقق · ' + (t.pass || 0) + ' نجح · ' + (t.fail || 0) + ' فشل';
+  renderCycleTable(data);
 }
 
 /* ---------------- boot ---------------- */
@@ -211,7 +356,7 @@ function resumeIfRunning() {
   dispatchedAt = p.at;
   currentRun = p.runId ? { id: p.runId } : null;
   $('runState').textContent = 'بكمل متابعة الرن…';
-  $('runLink').href = `https://github.com/${cfg.repo}/actions/workflows/${WORKFLOW}`;
+  $('runLink').href = 'https://github.com/' + cfg.repo + '/actions/workflows/' + WORKFLOW;
   pollTimer = setInterval(poll, 5000);
   poll();
   return true;
