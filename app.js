@@ -107,7 +107,7 @@ async function ensureMenu() {
       const raw = JSON.parse(text);
       menu = raw
         .filter((m) => m && m.routePath)
-        .map((m) => ({ code: m.code, nameAr: m.nameAr || m.nameEn || '', routePath: String(m.routePath).replace(/^#?/, '') }));
+        .map((m) => ({ code: m.code, nameAr: m.nameAr || m.nameEn || '', routePath: toRoute(m.routePath) }));
       localStorage.setItem(MENU_KEY, JSON.stringify(menu));
       $('menuHint').textContent = menu.length + ' شاشة في خريطة القائمة — محفوظة على التليفون.';
     } catch (e) {
@@ -124,6 +124,12 @@ async function ensureMenu() {
 
 function norm(s) { return String(s || '').replace(/[\s#/_-]/g, '').toLowerCase(); }
 
+/* المسار دايماً يبدأ بشرطة واحدة: /SupplierAccounts/openBalance */
+function toRoute(p) {
+  const s = String(p || '').replace(/^#/, '');
+  return s.startsWith('/') ? s : '/' + s;
+}
+
 function findMenu(route) {
   if (!menu) return null;
   const target = '#' + String(route).replace(/^#?/, '');
@@ -139,20 +145,10 @@ function renderHits() {
   const hits = menu.filter((m) => norm(m.nameAr).includes(nq)).slice(0, 20);
   if (!hits.length) { box.innerHTML = '<p class="picked-empty">مفيش شاشة بالاسم ده</p>'; return; }
   box.innerHTML = hits.map((m) => {
-    const route = '/' + m.routePath;
+    const route = toRoute(m.routePath);
     const on = picked.includes(route);
     return '<button class="chip hit ' + (on ? 'on' : '') + '" data-route="' + route + '">' + m.nameAr + ' <small>' + route + '</small></button>';
   }).join('');
-  box.querySelectorAll('.chip').forEach((el) => {
-    el.onclick = () => {
-      const route = el.dataset.route;
-      if (picked.includes(route)) picked = picked.filter((r) => r !== route);
-      else picked.push(route);
-      cfg = { ...cfg, picked };
-      store.save(cfg);
-      renderHits(); renderPicked();
-    };
-  });
 }
 
 function renderPicked() {
@@ -163,14 +159,6 @@ function renderPicked() {
     const name = m ? m.nameAr : route;
     return '<button class="chip on pick" data-route="' + route + '">' + name + ' ✕</button>';
   }).join('');
-  $('picked').querySelectorAll('.chip').forEach((el) => {
-    el.onclick = () => {
-      picked = picked.filter((r) => r !== el.dataset.route);
-      cfg = { ...cfg, picked };
-      store.save(cfg);
-      renderHits(); renderPicked();
-    };
-  });
 }
 
 function routesFromInputs() {
@@ -189,6 +177,24 @@ function initRun() {
   $('noneBtn').onclick = () => { selected = new Set(); renderChips(); };
   $('clearPicked').onclick = () => { picked = []; cfg = { ...cfg, picked }; store.save(cfg); renderHits(); renderPicked(); };
   $('screenSearch').oninput = renderHits;
+  $('screenHits').onclick = (ev) => {
+    const el = ev.target.closest('.chip');
+    if (!el || !el.dataset.route) return;
+    const route = el.dataset.route;
+    if (picked.includes(route)) picked = picked.filter((r) => r !== route);
+    else picked.push(route);
+    cfg = { ...cfg, picked };
+    store.save(cfg);
+    renderHits(); renderPicked();
+  };
+  $('picked').onclick = (ev) => {
+    const el = ev.target.closest('.chip');
+    if (!el || !el.dataset.route) return;
+    picked = picked.filter((r) => r !== el.dataset.route);
+    cfg = { ...cfg, picked };
+    store.save(cfg);
+    renderHits(); renderPicked();
+  };
   $('modeSwitch').querySelectorAll('.mode').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
   $('runBtn').onclick = startRun;
   $('againBtn').onclick = () => show('run');
