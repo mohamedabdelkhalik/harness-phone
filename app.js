@@ -351,6 +351,71 @@ async function renderDiff() {
   } catch (e) { /* مفيش مقارنة محفوظة */ }
 }
 
+
+/* ---------------- كروت نتائج الرن: تقارير / صلاحيات / أخطاء وأداء ---------------- */
+const REPORT_AR = {
+  SupplierDebtReport: 'مديونية الموردين',
+  PurchaseSupplierBalancesReport: 'أرصدة الموردين',
+  CurrentStockBalanceReport: 'أرصدة المخزون الحالية',
+  TrialBalance: 'ميزان المراجعة',
+  SupplierStatementReport: 'كشف حساب مورد',
+  SupplierAgingReport: 'أعمار ديون الموردين',
+  BankBalancesReport: 'أرصدة البنوك',
+};
+
+async function resultFile(name) {
+  const file = await api('/repos/' + cfg.repo + '/contents/results/' + name + '?ref=main&t=' + Date.now());
+  return JSON.parse(decodeURIComponent(escape(atob(file.content.replace(/\n/g, '')))));
+}
+
+function addRunCard(title, html) {
+  const box = document.createElement('div');
+  box.className = 'card';
+  box.style.marginTop = '12px';
+  box.innerHTML = '<h2 style="font-size:15px;margin:0 0 8px">' + title + '</h2>' + html;
+  $('screenResults').appendChild(box);
+}
+
+async function renderRunCards() {
+  try {
+    const d = await resultFile('reports.json');
+    const list = d.reports || [];
+    const bad = list.filter((r) => r.verdict !== 'سليم');
+    const t = d.totals || {};
+    addRunCard('التقارير بالأرقام',
+      '<p class="small">' + list.length + ' تقرير · ' + (t.pass || 0) + ' سليم · ' + (t.fail || 0) + ' فشل · ' + (t.warn || 0) + ' تحذير</p>' +
+      (bad.length
+        ? '<ul class="reasons">' + bad.slice(0, 8).map((r) => '<li>' + (REPORT_AR[r.report] || r.nameAr || r.report) + ' — ' + (r.verdict || '') + '</li>').join('') + '</ul>'
+        : '<p class="muted small">كل التقارير سليمة.</p>'));
+  } catch (e) { /* مفيش ملف تقارير */ }
+
+  try {
+    const d = await resultFile('permissions.json');
+    const list = d.screens || [];
+    const bad = list.filter((x) => x.verdict !== 'سليم');
+    const t = d.totals || {};
+    addRunCard('صلاحيات الحساب',
+      (d.roles && d.roles.length ? '<p class="small">الدور: ' + d.roles.join(' · ') + '</p>' : '') +
+      '<p class="small">' + list.length + ' شاشة · ' + (t.pass || 0) + ' سليمة · ' + (t.fail || 0) + ' فشل</p>' +
+      (bad.length
+        ? '<ul class="reasons">' + bad.slice(0, 8).map((x) => '<li>' + x.nameAr + ' — ' + (x.note || x.verdict) + '</li>').join('') + '</ul>'
+        : '<p class="muted small">كل شاشات القائمة بتفتح.</p>'));
+  } catch (e) { /* مفيش ملف صلاحيات */ }
+
+  try {
+    const d = await resultFile('console.json');
+    const list = d.screens || [];
+    const withErr = list.filter((x) => (x.consoleErrors && x.consoleErrors.length) || (x.pageErrors && x.pageErrors.length));
+    const slow = (d.slowest || []).slice(0, 3);
+    addRunCard('الأخطاء والأداء',
+      '<p class="small">' + (d.sample || list.length) + ' شاشة · متوسط ' + (d.avgMs || 0) + 'ms · ' + (withErr.length) + ' فيها أخطاء</p>' +
+      (withErr.length
+        ? '<ul class="reasons">' + withErr.slice(0, 5).map((x) => '<li>' + x.nameAr + ' — ' + String((x.consoleErrors || [])[0] || (x.pageErrors || [])[0] || '').slice(0, 60) + '</li>').join('') + '</ul>'
+        : '<p class="muted small">مفيش أخطاء جافاسكريبت في الشاشات اللي اتفحصت.</p>') +
+      (slow.length ? '<p class="small"><b>أبطأ 3:</b></p><ul class="reasons">' + slow.map((x) => '<li>' + x.nameAr + ' — ' + x.ms + 'ms</li>').join('') + '</ul>' : ''));
+  } catch (e) { /* مفيش ملف أداء */ }
+}
+
 async function loadResults(run) {
   show('results');
   $('reportLink').href = run.html_url;
@@ -358,6 +423,7 @@ async function loadResults(run) {
   $('results').innerHTML = '';
   $('screenResults').innerHTML = '';
   renderDiff();
+  renderRunCards();
   let data = null;
   for (let i = 0; i < 6 && !data; i++) {
     try {
