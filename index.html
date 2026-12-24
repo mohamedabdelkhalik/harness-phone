@@ -121,6 +121,17 @@
   </section>
 </main>
 <footer class="foot">بيشتغل على GitHub Actions — مفيش متصفح بيتشغّل على التليفون.</footer>
+<script>
+/* خريطة القائمة العامة: بتتحمّل مرة وتتخزن على التليفون، عشان الشاشات المخصصة تشتغل من غير توكن */
+(async () => {
+  try {
+    if (!localStorage.getItem('harnessKira.menu.v1')) {
+      const r = await fetch('menu.json?t=' + Date.now());
+      if (r.ok) localStorage.setItem('harnessKira.menu.v1', JSON.stringify(await r.json()));
+    }
+  } catch (e) { /* المستودع هو الخطة البديلة */ }
+})();
+</script>
 <script src="app.js"></script>
 </body>
 </html>
