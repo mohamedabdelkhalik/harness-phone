@@ -18,7 +18,7 @@ const store = {
 };
 let cfg = store.load();
 let selected = new Set(cfg.cycles && cfg.cycles.length ? cfg.cycles : CYCLES.map((c) => c[0]));
-let mode = cfg.mode === 'screens' ? 'screens' : 'cycles';
+let mode = cfg.mode === 'screens' ? 'screens' : cfg.mode === 'write' ? 'write' : 'cycles';
 let picked = Array.isArray(cfg.picked) ? cfg.picked.slice() : [];
 let menu = null;
 let menuLoading = null;
@@ -75,11 +75,12 @@ function initSetup() {
 
 /* ---------------- mode ---------------- */
 function setMode(next) {
-  mode = next === 'screens' ? 'screens' : 'cycles';
+  mode = next === 'screens' ? 'screens' : next === 'write' ? 'write' : 'cycles';
   cfg = { ...cfg, mode };
   store.save(cfg);
   $('cyclesPanel').classList.toggle('hidden', mode !== 'cycles');
   $('screensPanel').classList.toggle('hidden', mode !== 'screens');
+  $('writePanel').classList.toggle('hidden', mode !== 'write');
   $('modeSwitch').querySelectorAll('.mode').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
   if (mode === 'screens') ensureMenu();
 }
@@ -227,13 +228,16 @@ async function startRun() {
   const routes = mode === 'screens' ? routesFromInputs() : [];
   if (mode === 'cycles' && !selected.size) { $('runErr').textContent = 'اختار سايكل واحد على الأقل'; return; }
   if (mode === 'screens' && !routes.length) { $('runErr').textContent = 'اختار شاشة أو اكتب مسار واحد على الأقل'; return; }
+  if (mode === 'write' && !$('writeConfirm').checked) { $('runErr').textContent = 'علّم إنك فاهم إن الوضع ده بيكتب بيانات حقيقية'; return; }
 
   cfg = { ...cfg, url, username, cycles: [...selected], mode, picked, routesText: $('routesText').value };
   store.save(cfg);
 
   const inputs = mode === 'screens'
-    ? { base_url: url, cycles: 'none', routes: routes.join('\n'), username, password }
-    : { base_url: url, cycles: [...selected].join(','), routes: '', username, password };
+    ? { base_url: url, cycles: 'none', routes: routes.join('\n'), write: '', username, password }
+    : mode === 'write'
+    ? { base_url: url, cycles: 'none', routes: '', write: '1', username, password }
+    : { base_url: url, cycles: [...selected].join(','), routes: '', write: '', username, password };
 
   $('runBtn').disabled = true;
   try {
@@ -315,6 +319,17 @@ function renderScreenTable(data) {
     '</tbody></table>';
 }
 
+function renderWriteTable(data) {
+  const badge = (s) => (s === 'عدّت' ? 'pass' : s === 'متعطلة' ? 'blocked' : 'fail');
+  $('screenResults').innerHTML = '<table class="res"><thead><tr><th>الخطوة</th><th>النتيجة</th><th>التفاصيل</th></tr></thead><tbody>' +
+    data.steps.map((s) => '<tr><td>' + s.step + '</td><td><span class="badge ' + badge(s.status) + '">' + s.status + '</span></td>' +
+      '<td class="small">' + String(s.detail || '').slice(0, 180) + '</td></tr>').join('') +
+    '</tbody></table>' +
+    (data.cleanup && data.cleanup.length
+      ? '<p class="muted small">قائمة التنظيف (' + data.tag + '): ' + data.cleanup.join('، ') + '</p>'
+      : '<p class="muted small">مفيش سجلات اتكتبت.</p>');
+}
+
 async function loadResults(run) {
   show('results');
   $('reportLink').href = run.html_url;
@@ -344,6 +359,11 @@ async function loadResults(run) {
   }
 
   const t = (data && data.totals) || { pass: 0, fail: 0, checks: 0 };
+  if (data && data.mode === 'write' && Array.isArray(data.steps)) {
+    $('summary').textContent = data.steps.length + ' خطوة · ' + (t.pass || 0) + ' عدّت · ' + (t.fail || 0) + ' فشل · ' + (t.blocked || 0) + ' متعطلة';
+    renderWriteTable(data);
+    return;
+  }
   if (screens) {
     $('summary').textContent = screens.length + ' شاشة · ' + (t.checks || 0) + ' تحقق · ' + (t.pass || 0) + ' نجح · ' + (t.fail || 0) + ' فشل';
     renderScreenTable(data);
