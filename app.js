@@ -383,7 +383,7 @@ async function renderRunCards() {
     const bad = list.filter((r) => r.verdict !== 'سليم');
     const t = d.totals || {};
     addRunCard('التقارير بالأرقام',
-      '<p class="small">' + list.length + ' تقرير · ' + (t.pass || 0) + ' سليم · ' + (t.fail || 0) + ' فشل · ' + (t.warn || 0) + ' تحذير</p>' +
+      '<p class="small">عدد التقارير ' + list.length + ' · سليم ' + (t.pass || 0) + ' · فشل ' + (t.fail || 0) + ' · تحذير ' + (t.warn || 0) + '</p>' +
       (bad.length
         ? '<ul class="reasons">' + bad.slice(0, 8).map((r) => '<li>' + (REPORT_AR[r.report] || r.nameAr || r.report) + ' — ' + (r.verdict || '') + '</li>').join('') + '</ul>'
         : '<p class="muted small">كل التقارير سليمة.</p>'));
@@ -396,7 +396,7 @@ async function renderRunCards() {
     const t = d.totals || {};
     addRunCard('صلاحيات الحساب',
       (d.roles && d.roles.length ? '<p class="small">الدور: ' + d.roles.join(' · ') + '</p>' : '') +
-      '<p class="small">' + list.length + ' شاشة · ' + (t.pass || 0) + ' سليمة · ' + (t.fail || 0) + ' فشل</p>' +
+      '<p class="small">عدد الشاشات ' + list.length + ' · سليمة ' + (t.pass || 0) + ' · فشل ' + (t.fail || 0) + '</p>' +
       (bad.length
         ? '<ul class="reasons">' + bad.slice(0, 8).map((x) => '<li>' + x.nameAr + ' — ' + (x.note || x.verdict) + '</li>').join('') + '</ul>'
         : '<p class="muted small">كل شاشات القائمة بتفتح.</p>'));
@@ -408,7 +408,7 @@ async function renderRunCards() {
     const withErr = list.filter((x) => (x.consoleErrors && x.consoleErrors.length) || (x.pageErrors && x.pageErrors.length));
     const slow = (d.slowest || []).slice(0, 3);
     addRunCard('الأخطاء والأداء',
-      '<p class="small">' + (d.sample || list.length) + ' شاشة · متوسط ' + (d.avgMs || 0) + 'ms · ' + (withErr.length) + ' فيها أخطاء</p>' +
+      '<p class="small">عدد الشاشات ' + (d.sample || list.length) + ' · متوسط التحميل ' + (d.avgMs || 0) + 'ms · فيها أخطاء ' + withErr.length + '</p>' +
       (withErr.length
         ? '<ul class="reasons">' + withErr.slice(0, 5).map((x) => '<li>' + x.nameAr + ' — ' + String((x.consoleErrors || [])[0] || (x.pageErrors || [])[0] || '').slice(0, 60) + '</li>').join('') + '</ul>'
         : '<p class="muted small">مفيش أخطاء جافاسكريبت في الشاشات اللي اتفحصت.</p>') +
