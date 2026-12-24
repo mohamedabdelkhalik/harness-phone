@@ -17,6 +17,9 @@
   textarea { width:100%; border:1px solid #cbd5e1; border-radius:10px; padding:10px; font:inherit; font-size:13px; min-height:64px; resize:vertical; }
   .picked-empty { color:#94a3b8; font-size:13px; padding:6px 2px; }
   .hit small, .pick small { opacity:.7; font-size:11px; }
+  .warn-box { background:#fff7ed; border:1px solid #fdba74; border-radius:12px; padding:12px; margin-bottom:12px; font-size:13px; }
+  .warn-box b { color:#9a3412; }
+  .field.check { display:flex; align-items:center; gap:8px; font-size:13px; }
 </style>
 </head>
 <body>
@@ -67,6 +70,7 @@
     <div class="mode-switch" id="modeSwitch">
       <button class="mode" data-mode="cycles">السايكلات (13)</button>
       <button class="mode" data-mode="screens">شاشات مخصصة</button>
+      <button class="mode" data-mode="write">دورة كتابة</button>
     </div>
 
     <div id="cyclesPanel">
@@ -91,6 +95,16 @@
         <textarea id="routesText" dir="ltr" placeholder="/SupplierAccounts/openingBalance&#10;103"></textarea>
       </label>
       <p class="muted small" id="menuHint">بندوّر على الشاشات في خريطة القائمة المخزنة على التليفون — أول مرة بس بينزّلها.</p>
+    </div>
+
+    <div id="writePanel" class="hidden">
+      <div class="warn-box">
+        <b>وضع الكتابة — بيكتب بيانات حقيقية على السيستم.</b>
+        <p class="small">دورة مشتريات: طلب شراء ← إرسال للاعتماد ← اعتماد ← أمر شراء ← إرسال للمورد ← استلام ← فاتورة مورد ← كشف حساب.
+        كل سجل بيتعلّم في الملاحظات بـ HARNESS-W-&lt;تاريخ-وقت&gt;، والتطبيق بيعرض قائمة التنظيف بعد الرن.
+        الدورة بتوقف عند أول خطوة تفشل وبتقول السبب. الحركة 235 مابتتلمسش.</p>
+      </div>
+      <label class="field check"><input type="checkbox" id="writeConfirm" /> <span>فاهم إن الرن ده هيكتب سجلات على السيستم</span></label>
     </div>
 
     <button class="primary big" id="runBtn">ابدأ الرن</button>
