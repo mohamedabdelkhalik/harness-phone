@@ -330,12 +330,33 @@ function renderWriteTable(data) {
       : '<p class="muted small">مفيش سجلات اتكتبت.</p>');
 }
 
+async function renderDiff() {
+  try {
+    const file = await api('/repos/' + cfg.repo + '/contents/results/diff.json?ref=main&t=' + Date.now());
+    const text = decodeURIComponent(escape(atob(file.content.replace(/\n/g, ''))));
+    const d = JSON.parse(text);
+    const rows = (arr) => arr.slice(0, 12).map((x) => '<li>' + x.what + (x.from ? ': ' + x.from + ' ← ' + x.to : '') + '</li>').join('');
+    const box = document.createElement('div');
+    box.className = 'card';
+    box.style.marginTop = '12px';
+    box.innerHTML = '<h2 style="font-size:15px;margin:0 0 8px">مقارنة بالرن اللي قبله</h2>' +
+      (!d.hasPrevious
+        ? '<p class="muted small">مفيش رن سابق — دي أول نتيجة محفوظة.</p>'
+        : (d.improved.length ? '<p class="small"><b>اتصلح:</b></p><ul class="reasons">' + rows(d.improved) + '</ul>' : '') +
+          (d.regressed.length ? '<p class="small"><b>اتكسر:</b></p><ul class="reasons">' + rows(d.regressed) + '</ul>' : '') +
+          (d.added.length ? '<p class="small"><b>جديد:</b></p><ul class="reasons">' + rows(d.added) + '</ul>' : '') +
+          '<p class="muted small">بدون تغيير: ' + d.unchanged + '</p>');
+    $('screenResults').appendChild(box);
+  } catch (e) { /* مفيش مقارنة محفوظة */ }
+}
+
 async function loadResults(run) {
   show('results');
   $('reportLink').href = run.html_url;
   $('summary').textContent = 'بجيب النتيجة…';
   $('results').innerHTML = '';
   $('screenResults').innerHTML = '';
+  renderDiff();
   let data = null;
   for (let i = 0; i < 6 && !data; i++) {
     try {
