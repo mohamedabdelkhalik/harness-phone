@@ -202,6 +202,7 @@ function initRun() {
   $('settingsBtn').onclick = () => { initSetup(); show('setup'); };
   $('backBtn').onclick = () => { stopPolling(); show('run'); };
   setMode(mode);
+  loadAutoCard();
 }
 
 function renderChips() {
@@ -392,6 +393,26 @@ async function loadResults(run) {
   }
   $('summary').textContent = cycles.length + ' دورة · ' + (t.checks || 0) + ' تحقق · ' + (t.pass || 0) + ' نجح · ' + (t.fail || 0) + ' فشل';
   renderCycleTable(data);
+}
+
+/* ---------------- آخر رن تلقائي ---------------- */
+async function loadAutoCard() {
+  const box = $('autoCard');
+  if (!box) return;
+  try {
+    const file = await api('/repos/' + cfg.repo + '/contents/results/last-auto.json?ref=main&t=' + Date.now());
+    const text = decodeURIComponent(escape(atob(file.content.replace(/\n/g, ''))));
+    const d = JSON.parse(text);
+    const t = d.totals || {};
+    const when = d.finishedAt ? new Date(d.finishedAt).toLocaleString('ar-EG') : '';
+    const bad = (d.cycles || []).filter((c) => c.status !== 'سليمة').slice(0, 3)
+      .map((c) => '<li>' + c.ar + ' — ' + c.status + '</li>').join('');
+    box.className = 'card';
+    box.innerHTML = '<h2 style="font-size:15px;margin:0 0 6px">آخر رن تلقائي</h2>' +
+      '<p class="muted small">' + when + ' · ' + (d.cycles ? d.cycles.length + ' دورة' : '') + ' · ' + (t.pass || 0) + ' نجح · ' + (t.fail || 0) + ' فشل</p>' +
+      (bad ? '<ul class="reasons">' + bad + '</ul>' : '<p class="small">كل السايكلات سليمة.</p>') +
+      '<p class="muted small">ده رن مجدول (قراءة فقط) — مش بيكتب أي بيانات.</p>';
+  } catch (e) { box.classList.add('hidden'); }
 }
 
 /* ---------------- boot ---------------- */
